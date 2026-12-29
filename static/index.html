@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>拾頁 Gleanleaf</title>
+  <link rel="icon" href="/static/seal.svg">
+  <link rel="stylesheet" href="/static/reader.css">
+  <script defer src="/static/reader.js"></script>
+</head>
+<body data-view="list">
+  <aside aria-label="訂閱目錄">
+    <header>
+      <img width="38" height="38" src="/static/seal.svg" alt="">
+      <strong id="brand"></strong>
+      <button class="mobile" data-icon="close" title="關閉目錄" id="closeNav"></button>
+    </header>
+    <button class="primary" data-icon="plus" id="add">新增訂閱</button>
+    <nav aria-label="訂閱來源"></nav>
+    <footer>
+      <button data-icon="settings" id="settings">設定與匯入</button>
+      <button data-icon="keys" id="help" title="鍵盤快速鍵"></button>
+    </footer>
+  </aside>
+  <section id="list" aria-label="文章清單">
+    <header>
+      <button class="mobile" id="menu" title="訂閱目錄" data-icon="menu"></button>
+      <h1 tabindex="-1">所有文章</h1>
+      <button id="edit" title="編輯訂閱" data-icon="settings" hidden></button>
+      <button id="refresh" title="更新所有訂閱" data-icon="refresh"></button>
+    </header>
+    <div class="tabs">
+      <button id="all" aria-pressed="true">全部</button>
+      <button id="unread" aria-pressed="false">未讀 <span></span></button>
+      <button id="mobileAdd" data-icon="plus" class="mobile" title="新增訂閱"></button>
+    </div>
+    <div id="status"></div>
+    <div id="items"></div>
+  </section>
+  <main>
+    <header>
+      <button id="back" class="compact" data-icon="left">清單</button>
+      <button id="prev" data-icon="up" title="上一篇（K）"></button>
+      <button id="next" data-icon="down" title="下一篇（J）"></button>
+      <button id="type" data-icon="type" title="閱讀設定"></button>
+      <button id="mark"></button>
+      <button id="remove" data-icon="trash" title="刪除電子報" hidden></button>
+    </header>
+    <div id="paper" tabindex="0" role="region" aria-label="文章內文"></div>
+  </main>
+  <dialog aria-labelledby="heading">
+    <header><h2 id="heading"></h2><button data-icon="close" id="close" title="關閉"></button></header>
+    <div id="panel"></div>
+    <p id="problem" role="alert"></p>
+  </dialog>
+  <div role="status" id="notice"></div>
+  <noscript>請開啟 JavaScript 才能閱讀文章。</noscript>
+</body>
+</html>
