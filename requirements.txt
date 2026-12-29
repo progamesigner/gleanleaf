@@ -1,0 +1,4 @@
+-r requirements-sources.txt
+Flask>=3.1,<4
+defusedxml>=0.7.1,<1
+waitress>=3.0.2,<4
