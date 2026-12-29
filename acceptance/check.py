@@ -47,10 +47,15 @@ def check(db):
 
     with patch.object(sources, "_download", download):
         client = app.create_app().test_client()
-        expected = {}
-        for url in pages:
-            key = api("POST", "feeds", json={"kind": "rss", "url": url})["id"]
-            expected.update({f"{url}/{i}": key for i in range(20)})
+        outlines = "".join(f'<outline text="{url}" type="rss" xmlUrl="{url}"/>' for url in pages)
+        opml = f'<opml version="2.0"><head><title>拾頁</title></head><body>{outlines}</body></opml>'
+        result = api("POST", "import", data={"file": (BytesIO(opml.encode()), "feeds.opml")})
+        assert result == {"added": 150, "duplicates": 0, "failed": 0}, result
+        feeds = api("GET", "feeds")
+        assert sorted(f["url"] for f in feeds) == sorted(pages)
+        assert all(f["kind"] == "rss" for f in feeds)
+        expected = {f"{f['url']}/{i}": f["id"] for f in feeds for i in range(20)}
+        print("OPML 一次匯入 150 個 RSS 來源，無重複或失敗")
 
         marked = set()
         for label in ("首次", "重複"):
