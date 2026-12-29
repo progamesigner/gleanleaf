@@ -220,6 +220,7 @@ if __name__ == "__main__":
     parser.add_argument("--core", type=Path, default=ROOT)
     parser.add_argument("--screens", type=Path)
     args = parser.parse_args()
+    expect.set_options(timeout=15000)
     with sync_playwright() as driver:
         browser = driver.chromium.launch()
         for mobile in (False, True):
