@@ -17,6 +17,7 @@ def database(path):
     db.row_factory = sqlite3.Row
     try:
         db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA synchronous=FULL")
         with db:
             yield db
     finally:
@@ -26,7 +27,9 @@ def database(path):
 def initialize(path):
     Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with database(path) as db:
+        db.execute("PRAGMA journal_mode=WAL")
         db.executescript("""
+            BEGIN;
             CREATE TABLE IF NOT EXISTS feeds (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL, url TEXT NOT NULL, kind TEXT NOT NULL,
@@ -44,6 +47,7 @@ def initialize(path):
             CREATE INDEX IF NOT EXISTS unread ON articles(feed_id,read);
             CREATE TABLE IF NOT EXISTS empty_folders (path TEXT PRIMARY KEY);
             PRAGMA user_version=1;
+            COMMIT;
         """)
 
 

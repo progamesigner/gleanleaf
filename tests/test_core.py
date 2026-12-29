@@ -169,3 +169,27 @@ def test_validation(api, data):
 def test_invalid_opml(api, raw):
     assert upload(api, raw).status_code == 400
     assert api.get("/api/feeds").json == []
+
+
+def test_online_backup_includes_uncheckpointed_writes(config, tmp_path):
+    from backup import copy_database
+    from reader import database
+
+    api = client(config)
+    path = config["DATABASE"]
+    snapshot = tmp_path / "online.db"
+    restored = tmp_path / "copy.db"
+    with database(path) as keeper:
+        assert keeper.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert keeper.execute("PRAGMA synchronous").fetchone()[0] == 2
+        keeper.execute("BEGIN")
+        assert keeper.execute("SELECT count(*) FROM feeds").fetchone()[0] == 0
+        assert api.post("/api/feeds", json={"url": "https://example.test"}).status_code == 201
+        assert api.post("/api/refresh").json["added"] == 1
+        assert api.patch("/api/articles/1", json={"read": True}).status_code == 200
+        assert Path(f"{path}-wal").stat().st_size > 0
+        copy_database(path, snapshot)
+        copy_database(snapshot, restored)
+        other = client(config | {"DATABASE": restored})
+        assert other.get("/api/feeds").json == api.get("/api/feeds").json
+        assert other.get("/api/articles").json[0]["read"] is True
