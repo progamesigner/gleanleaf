@@ -70,4 +70,13 @@ python -m acceptance.check
 
 測試會建立暫存資料庫，檢查 50 和 150 個來源的 OPML 往返、重啟後的閱讀狀態，以及備份與還原。另見[離線驗收說明](acceptance/README.md)，其中列出 150 個來源、3,000 篇文章的計時方式與預期結果。
 
+要驗證桌面和手機版，請在已備妥 Chromium 系統相依套件的環境執行以下指令。第一輪使用模擬 API，第二輪會啟動暫時的本機 Flask 服務，使用合成文章測試匯入、閱讀和管理訂閱。
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python browser/check.py
+python browser/check.py --real
+```
+
 在 Git 工作目錄執行 `make package`，會把目前提交的程式、前端、相依套件清單、測試和文件打包成 `gleanleaf.zip`。套件不含虛擬環境或使用中的資料庫。安裝時需要連線下載 Python 套件。
