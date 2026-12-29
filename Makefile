@@ -5,4 +5,4 @@ test:
 
 package:
 	git archive --format=zip --prefix=gleanleaf/ -o gleanleaf.zip HEAD -- \
-		README.md Makefile *.py requirements*.txt static tests
+		README.md Makefile *.py requirements*.txt static tests acceptance
