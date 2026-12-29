@@ -85,7 +85,7 @@ def test_refresh_commits_by_count_or_size(tmp_path, monkeypatch, count, size, ex
     class Fixture:
         @staticmethod
         def fetch(url, kind, selector):
-            return [dict(uid="id", title="t", content="x" * size, url=url, published="")]
+            return [dict(uid="id", title="t", content="x" * size, url=url, published="", id=1, read=False)]
 
     assert refresh(path, Fixture)["added"] == count
     assert len(commits) == expected

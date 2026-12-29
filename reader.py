@@ -152,7 +152,10 @@ def fetch_batches(pool, sources, feeds, scheduled):
             if deadline is None:
                 deadline = monotonic() + 2
             batch.append((feed, items, error, datetime.now(UTC).isoformat()))
-            size += sum(len(value.encode()) for article in items for value in article.values())
+            size += sum(
+                len(article[key].encode()) for article in items
+                for key in ("uid", "title", "url", "content", "published")
+            )
             if len(batch) >= 15 or size >= 2 * 1024 * 1024 or monotonic() >= deadline:
                 yield batch
                 batch, size, deadline = [], 0, None
