@@ -1,11 +1,12 @@
 import sqlite3
 from collections import defaultdict, deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from urllib.parse import urlsplit
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Lock
+from time import monotonic
+from urllib.parse import urlsplit
 
 FIELDS = ("title", "url", "kind", "selector", "folder", "interval")
 refresh_lock = Lock()
@@ -119,7 +120,7 @@ def fetch_one(sources, feed):
         return [], "更新失敗"
 
 
-def fetch_results(pool, sources, feeds, scheduled):
+def fetch_batches(pool, sources, feeds, scheduled):
     groups = defaultdict(deque)
     now = datetime.now(UTC)
     for feed in feeds:
@@ -131,19 +132,35 @@ def fetch_results(pool, sources, feeds, scheduled):
         groups[host].append(feed)
     ready = deque(groups)
     pending = {}
+    batch = []
+    size = 0
+    deadline = None
     while ready or pending:
         while ready and len(pending) < 5:
             host = ready.popleft()
             feed = groups[host].popleft()
             pending[pool.submit(fetch_one, sources, feed)] = host, feed
-        done, _ = wait(pending, return_when=FIRST_COMPLETED)
+        timeout = None if deadline is None else max(0, deadline - monotonic())
+        done, _ = wait(pending, timeout=timeout, return_when=FIRST_COMPLETED)
+        if not done:
+            yield batch
+            batch, size, deadline = [], 0, None
         while done:
             task = done.pop()
             host, feed = pending.pop(task)
-            yield feed, *task.result()
+            items, error = task.result()
+            if deadline is None:
+                deadline = monotonic() + 2
+            batch.append((feed, items, error, datetime.now(UTC).isoformat()))
+            size += sum(len(value.encode()) for article in items for value in article.values())
+            if len(batch) >= 15 or size >= 2 * 1024 * 1024 or monotonic() >= deadline:
+                yield batch
+                batch, size, deadline = [], 0, None
             if groups[host]:
                 ready.append(host)
-            del task
+            del task, items
+    if batch:
+        yield batch
 
 
 def refresh(path, sources, feed_id=None, scheduled=False):
@@ -161,23 +178,28 @@ def refresh(path, sources, feed_id=None, scheduled=False):
                 SELECT * FROM feeds WHERE kind!='newsletter' AND (? IS NULL OR id=?)
             """, (feed_id, feed_id)).fetchall()
             totals = dict(added=0, failed=0, checked=0)
-            for feed, items, error in fetch_results(pool, sources, feeds, scheduled):
-                now = datetime.now(UTC).isoformat()
+            for batch in fetch_batches(pool, sources, feeds, scheduled):
                 with db:
-                    # A subscription may have changed while the request was in flight.
-                    updated = db.execute("""
-                        UPDATE feeds SET last_checked=?, error=?,
-                            last_success=CASE WHEN ?='' THEN ? ELSE last_success END
-                        WHERE id=? AND url=? AND kind=? AND selector=?
-                    """, (now, error, error, now, feed["id"], feed["url"], feed["kind"], feed["selector"]))
-                    if not updated.rowcount:
-                        continue
-                    totals["checked"] += 1
-                    if error:
-                        totals["failed"] += 1
-                        continue
-                    for item in reversed(items):
-                        totals["added"] += store_article(db, feed["id"], item, feed["kind"] == "web")
+                    for feed, items, error, now in batch:
+                        save_result(db, feed, items, error, now, totals)
+                del batch
             return totals
     finally:
         refresh_lock.release()
+
+
+def save_result(db, feed, items, error, now, totals):
+    # A subscription may have changed while the request was in flight.
+    updated = db.execute("""
+        UPDATE feeds SET last_checked=?, error=?,
+            last_success=CASE WHEN ?='' THEN ? ELSE last_success END
+        WHERE id=? AND url=? AND kind=? AND selector=?
+    """, (now, error, error, now, feed["id"], feed["url"], feed["kind"], feed["selector"]))
+    if not updated.rowcount:
+        return
+    totals["checked"] += 1
+    if error:
+        totals["failed"] += 1
+        return
+    for item in reversed(items):
+        totals["added"] += store_article(db, feed["id"], item, feed["kind"] == "web")

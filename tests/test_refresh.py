@@ -61,3 +61,65 @@ def test_no_queue(tmp_path):
             refresh(path, sources)
         sources.release.set()
         assert running.result()["checked"] == 1
+
+
+@pytest.mark.parametrize(("count", "size", "expected"), [(150, 1, 10), (3, 1024 * 1024, 2)])
+def test_refresh_commits_by_count_or_size(tmp_path, monkeypatch, count, size, expected):
+    import sqlite3
+
+    path = tmp_path / "batch.db"
+    initialize(path)
+    with database(path) as db:
+        for i in range(count):
+            add_feed(db, ("title", f"https://example.test/{i}", "rss", "", "", 60))
+    connect = sqlite3.connect
+    commits = []
+
+    def trace_connect(*args, **kwargs):
+        db = connect(*args, **kwargs)
+        db.set_trace_callback(lambda sql: commits.append(sql) if sql == "COMMIT" else None)
+        return db
+
+    monkeypatch.setattr(sqlite3, "connect", trace_connect)
+
+    class Fixture:
+        @staticmethod
+        def fetch(url, kind, selector):
+            return [dict(uid="id", title="t", content="x" * size, url=url, published="")]
+
+    assert refresh(path, Fixture)["added"] == count
+    assert len(commits) == expected
+
+
+def test_flush_before_slow_download_ends(tmp_path):
+    path = tmp_path / "slow.db"
+    initialize(path)
+    with database(path) as db:
+        for i in range(2):
+            add_feed(db, ("title", f"https://example.test/{i}", "rss", "", "", 60))
+    waiting, release = threading.Event(), threading.Event()
+
+    class Fixture:
+        @staticmethod
+        def fetch(url, kind, selector):
+            if url.endswith("/1"):
+                waiting.set()
+                release.wait(10)
+            return [dict(uid="id", title="t", content="x", url=url, published="")]
+
+    with ThreadPoolExecutor(1) as pool:
+        future = pool.submit(refresh, path, Fixture)
+        try:
+            assert waiting.wait(5)
+            with database(path) as db:
+                db.execute("PRAGMA busy_timeout=500")
+                with db:
+                    db.execute("UPDATE feeds SET title='changed' WHERE id=1")
+                deadline = time.monotonic() + 5
+                while not db.execute("SELECT 1 FROM articles").fetchone():
+                    assert time.monotonic() < deadline
+                    time.sleep(0.05)
+                assert not future.done()
+        finally:
+            release.set()
+        assert future.result()["added"] == 2
