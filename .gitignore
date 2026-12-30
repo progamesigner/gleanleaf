@@ -1,0 +1,11 @@
+/.local/
+/gleanleaf
+/gleanleaf.zip
+/instance/
+*.sqlite*
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+/dist/
