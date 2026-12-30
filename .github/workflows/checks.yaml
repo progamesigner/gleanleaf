@@ -1,0 +1,97 @@
+name: Checks
+
+on:
+  merge_group:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+        env:
+          POSTGRES_DB: gleanleaf
+          POSTGRES_PASSWORD: test
+        ports:
+        - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d gleanleaf"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: progamesigner/workflow-validator-action@89f560e6e35bd742b601428af354acb453ee93d5 # v1.0.0
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+    - run: |
+        files=$(gofmt -l .)
+        echo "$files"
+        test -z "$files"
+    - run: go vet ./...
+    - run: go test -exec "env TMPDIR=/dev/shm" -count=1 -race ./...
+      env:
+        GLEANLEAF_TEST_POSTGRES: postgres://postgres:test@127.0.0.1:5432/gleanleaf?sslmode=disable
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+    - run: make build
+    - name: Check OpenAPI types
+      shell: bash
+      run: ./gleanleaf openapi | node web/src/lib/backends/types.mjs --check
+    - run: node --test web/src/lib/backends/index.test.ts
+    - run: TMPDIR=/dev/shm python3 checks/interop.py ./gleanleaf
+    - name: Test Chromium with fixtures and the embedded web app
+      working-directory: web
+      run: |
+        npx playwright install --with-deps --only-shell chromium
+        npm test
+        node --test src/lib/sync/browser.test.mjs
+        node tests/engine.mjs ../gleanleaf
+
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web/src-tauri
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - run: cargo fmt --check
+    - run: cargo test --locked --no-default-features --lib
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - run: docker build --target static -t gleanleaf:static .
+    - run: docker run --rm --network none gleanleaf:static nginx -t
+    - run: docker build -t gleanleaf:test .
+    - run: docker run --rm --network none --read-only --tmpfs /data:uid=10001,gid=10001 gleanleaf:test migrate
+    - run: docker run --rm --network none --read-only gleanleaf:test openapi > /dev/null
