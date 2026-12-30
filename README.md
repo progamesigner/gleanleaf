@@ -78,3 +78,9 @@ See [checks and packaging](docs/checks.md) for prerequisites, database tests
 and expected results. Try the [browser tests](docs/web.md#browser-tests),
 [Newsboat against Gleanleaf](docs/newsboat.md) or
 [Gleanleaf against FreshRSS](docs/freshrss.md) to exercise each client.
+
+## License
+
+Gleanleaf’s original code is licensed under the [Apache License 2.0](LICENSE).
+The project reserves trademark rights in the Gleanleaf name and logo.
+Third-party components retain their original licenses.

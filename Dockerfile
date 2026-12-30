@@ -13,6 +13,7 @@ FROM nginxinc/nginx-unprivileged:stable-alpine AS static
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=ui /src/web/build /srv/gleanleaf
 COPY --from=ui /out/licenses /licenses
+COPY LICENSE /licenses/gleanleaf/LICENSE
 EXPOSE 8080
 
 FROM golang:1.27.5-trixie AS build
@@ -34,6 +35,7 @@ COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/gleanleaf /usr/local/bin/gleanleaf
 COPY --from=build /out/licenses /licenses
 COPY --from=ui /out/licenses /licenses
+COPY LICENSE /licenses/gleanleaf/LICENSE
 # A new volume inherits this directory's owner so SQLite can create its WAL files.
 COPY --from=build --chown=10001:10001 /out/data /data
 VOLUME /data
