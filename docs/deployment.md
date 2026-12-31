@@ -49,7 +49,7 @@ docker run --rm -p 127.0.0.1:8081:8080 gleanleaf-web
 ```
 
 Open [the static site](http://127.0.0.1:8081/) and enter the address of an
-existing reader service. This image runs only [Nginx](../deploy/nginx.conf).
+existing reader service. This image runs only [Nginx](../web/nginx.conf).
 You can also unpack `gleanleaf-web.zip` at your site root and route SPA paths
 back to `index.html`. The browser contacts the backend directly. Allow the
 site's origin, methods and headers for [cross-origin requests](backends.md).

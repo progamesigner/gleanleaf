@@ -11,7 +11,7 @@
 !web/tsconfig.json
 !web/src/
 !web/static/
-!deploy/nginx.conf
+!web/nginx.conf
 **/.env*
 **/*.sqlite*
 **/*.db

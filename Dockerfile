@@ -10,7 +10,7 @@ COPY web ./
 RUN npm run build && test -s build/index.html
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS static
-COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+COPY web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=ui /src/web/build /srv/gleanleaf
 COPY --from=ui /out/licenses /licenses
 COPY LICENSE /licenses/gleanleaf/LICENSE
