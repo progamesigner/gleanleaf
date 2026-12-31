@@ -51,7 +51,10 @@ request. A server accepting only `tracking-kept-unread` returns HTTP 400
 and leaves the issue unread.
 
 On Ubuntu 26.04 amd64 with Newsboat 2.38.0 (`newsboat 2.38-0.1` and
-`libstfl0 0.22-6`), commit [`b0e88e5`](https://github.com/progamesigner/gleanleaf/commit/b0e88e54fbac3acc5a1c58fba1d80a236e32c148) served both articles but missed the
-read update. Commit [`cce469a`](https://github.com/progamesigner/gleanleaf/commit/cce469a5200516bb21bea39427e6d74155a90ce1) with fix [`93988fb`](https://github.com/progamesigner/gleanleaf/commit/93988fbb09552b25b1f4c02ee18d8ca6b9b071b2) passed twice in succession.
+`libstfl0 0.22-6`), commit
+`b0e88e54fbac3acc5a1c58fba1d80a236e32c148` on the former `go` branch served
+both articles but missed the read update. Commit
+`cce469a5200516bb21bea39427e6d74155a90ce1` with the fix from
+`93988fbb09552b25b1f4c02ee18d8ca6b9b071b2` passed twice in succession.
 This covered Google Reader newsletter sync and read updates only. Fever and
 stars were outside the test.

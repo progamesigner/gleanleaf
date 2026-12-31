@@ -2,9 +2,9 @@
 
 On 2026-12-29 the test ran on Ubuntu 26.04.1 with Node.js 24.24.0, PHP CLI
 8.5.14, PDO SQLite 3.46.1 and [FreshRSS 1.31.1](https://github.com/FreshRSS/FreshRSS/releases/tag/1.31.1).
-It imported [`web/src/lib/backends/index.ts`](https://github.com/progamesigner/gleanleaf/blob/9e92ed4a8ec30cde09612da8a408f8214a99df12/web/src/lib/backends/index.ts)
-directly at Git blob
-`4620a9af6eaf40a82093002712b0917b39095af8`.
+The test imported `web/src/lib/backends/index.ts` directly from commit
+`9e92ed4a8ec30cde09612da8a408f8214a99df12` on the former `go` branch
+(Git blob `4620a9af6eaf40a82093002712b0917b39095af8`).
 
 Google Reader and Fever both passed login, wrong-password rejection, feed
 and unread counts, article content and timestamps, unread, feed and folder
