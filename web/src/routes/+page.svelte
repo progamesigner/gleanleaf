@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { isTauri } from '@tauri-apps/api/core';
-  import { createBackend, type Config, type Backend, type Feed } from '$lib/backends';
-  import { createSync } from '$lib/sync';
-  import Reader from '$lib/Reader.svelte';
+  import { createBackend, type Config, type Backend, type Feed } from '../lib/backends';
+  import { createSync } from '../lib/sync';
+  import Reader from '../lib/Reader.svelte';
   import '../reader.css';
 
   let kind: Config['kind'] = $state('gleanleaf');

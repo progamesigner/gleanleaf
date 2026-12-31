@@ -9,6 +9,7 @@
 !web/package-lock.json
 !web/*.config.*
 !web/tsconfig.json
+!web/tsconfig.worker.json
 !web/src/
 !web/static/
 !web/nginx.conf
