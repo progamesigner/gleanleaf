@@ -77,3 +77,23 @@ writes `dist/gleanleaf-source.zip` from `git archive` of HEAD, the static
 `gleanleaf-web.zip`, `gleanleaf-linux-amd64` with the site embedded,
 `openapi.json` and `SHA256SUMS`. See [Docker deployment](deployment.md)
 and [Tauri builds](tauri.md) for other targets.
+
+## Publish and release the service
+
+Pull requests and merge groups run Checks. On a push to `main`, Publish runs
+Checks once, then pushes the Go server with the embedded web reader to
+`ghcr.io/progamesigner/gleanleaf:sha-<short SHA>` for Linux
+amd64 and arm64. The short SHA uses the first seven characters of the commit ID.
+
+1. Set `VERSION` without the leading `v`. Commit the change as `Release vX.Y.Z`.
+2. Wait for Publish to succeed on that exact commit on `main`. Create a signed
+   tag with `git tag -s vX.Y.Z <commit> -m vX.Y.Z` and push only that tag.
+3. Release checks the tag target, version, Publish run and presence of a PGP or
+   SSH signature block. It does not verify the signature cryptographically.
+   It rejects existing releases and stable versions older than a published
+   stable release. Otherwise it tags the existing digest and creates a GitHub
+   Release. Add a bulleted changelog to the generated notes.
+
+A stable release updates `X.Y.Z`, `X.Y` and `latest`, plus `X` for major versions
+above zero. A prerelease such as `v0.1.0-rc.1` updates only `0.1.0-rc.1`.
+The workflows publish no standalone binaries and do not deploy the service.

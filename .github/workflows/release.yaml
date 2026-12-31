@@ -1,0 +1,111 @@
+name: Release
+
+on:
+  push:
+    tags:
+    - v*
+
+concurrency:
+  group: ${{ github.workflow }}-releases
+  queue: max
+
+permissions: {}
+
+jobs:
+  verify:
+    if: github.event_name == 'push' && !github.event.deleted && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Verify the signed tag and successful main publish
+      env:
+        GH_TOKEN: ${{ github.token }}
+      shell: bash
+      run: |
+        tag=$GITHUB_REF_NAME
+        number='(0|[1-9][0-9]*)'
+        identifier="($number|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"
+        [[ $tag =~ ^v$number\.$number\.$number(-$identifier(\.$identifier)*)?$ ]]
+        [[ $tag == "v$(cat VERSION)" && ${#tag} -le 129 ]]
+        git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+        repo="repos/$GITHUB_REPOSITORY"
+        object=$(gh api "$repo/git/ref/tags/$tag" --jq '.object.sha')
+        [[ $object == "$(git rev-parse "refs/tags/$tag")" ]]
+        git cat-file tag "$object" > "$RUNNER_TEMP/tag"
+        [[ $(head -n 1 "$RUNNER_TEMP/tag") == "object $GITHUB_SHA" ]]
+        [[ $(sed -n '3p' "$RUNNER_TEMP/tag") == "tag $tag" ]]
+        grep -Eq '^-----BEGIN (PGP|SSH) SIGNATURE-----$' "$RUNNER_TEMP/tag"
+        grep -Eq '^-----END (PGP|SSH) SIGNATURE-----$' "$RUNNER_TEMP/tag"
+        endpoint="$repo/actions/workflows/publish.yaml/runs"
+        gh api "$endpoint?branch=main&event=push&head_sha=$GITHUB_SHA&status=success" --jq '.total_count > 0' | grep -qx true
+
+  release:
+    needs: verify
+    permissions:
+      contents: write
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+    - name: Reject existing releases and older stable versions
+      env:
+        GH_TOKEN: ${{ github.token }}
+      shell: bash
+      run: |
+        tag=$GITHUB_REF_NAME
+        gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > "$RUNNER_TEMP/releases"
+        while read -r existing; do
+          if [[ $existing == "$tag" ]]; then
+            echo "Release $tag already exists"
+            exit 1
+          fi
+          if [[ $tag != *-* && $existing =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            printf '%s\n' "$existing" "$tag" | sort -V -C || { echo "Newer release $existing exists"; exit 1; }
+          fi
+        done < "$RUNNER_TEMP/releases"
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+    - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    - name: Promote the published digest
+      env:
+        IMAGE: ghcr.io/${{ github.repository }}
+      run: |
+        image=${IMAGE,,}
+        source="$image:sha-${GITHUB_SHA:0:7}"
+        digest=$(docker buildx imagetools inspect "$source" --format '{{.Manifest.Digest}}')
+        [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+        source="$image@$digest"
+        docker buildx imagetools inspect "$source" --format '{{json .Image}}' > "$RUNNER_TEMP/image.json"
+        jq -e --arg sha "$GITHUB_SHA" '
+          has("linux/amd64") and (has("linux/arm64") or has("linux/arm64/v8")) and
+          all(.[]; .config.Labels["org.opencontainers.image.revision"] == $sha)
+        ' "$RUNNER_TEMP/image.json"
+        version=${GITHUB_REF_NAME#v}
+        tags=("--tag=$image:$version")
+        if [[ $version != *-* ]]; then
+          major=${version%%.*}
+          tags+=("--tag=$image:${version%.*}" "--tag=$image:latest")
+          if [[ $major != 0 ]]; then tags+=("--tag=$image:$major"); fi
+        fi
+        docker buildx imagetools create --prefer-index=false "${tags[@]}" "$source"
+        for tag in "${tags[@]}"; do
+          promoted=$(docker buildx imagetools inspect "${tag#--tag=}" --format '{{.Manifest.Digest}}')
+          [[ $promoted == "$digest" ]]
+        done
+    - name: Publish the release
+      env:
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        tag=$GITHUB_REF_NAME
+        flags=(--latest)
+        if [[ $tag == *-* ]]; then flags=(--prerelease --latest=false); fi
+        gh release create "$tag" --verify-tag --title "$tag" --generate-notes "${flags[@]}"

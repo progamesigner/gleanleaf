@@ -3,8 +3,6 @@ name: Checks
 on:
   merge_group:
   pull_request:
-  push:
-    branches: [main]
   workflow_call:
 
 permissions:
